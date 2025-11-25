@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduQuest - WebQuest Oposiciones</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Animations */
+        .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { 
+            from { opacity: 0; transform: translateY(10px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+
+    <!-- Import Map for Modules -->
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.2.0",
+            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+            "lucide-react": "https://esm.sh/lucide-react@0.263.1",
+            "@google/genai": "https://esm.sh/@google/genai@0.1.1"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { 
+            BookOpen, Target, PenTool, Layers, Link as LinkIcon, 
+            ClipboardCheck, MessageSquare, BrainCircuit, Bot, Sparkles,
+            CheckCircle, XCircle, RefreshCcw, HelpCircle, Send, Loader2
+        } from 'lucide-react';
+        import { GoogleGenAI } from "@google/genai";
+
+        // ==========================================
+        // CONFIGURACIÓN API KEY
+        // ==========================================
+        // ⚠️ INSTRUCCIONES: Para que el asistente IA funcione al descargar este archivo,
+        // debes pegar tu API Key de Google Gemini dentro de las comillas de abajo.
+        const API_KEY = ""; 
+        // ==========================================
+
+        // --- SERVICE: Gemini AI ---
+        const askPedagogicalAssistant = async (query) => {
+            if (!API_KEY) {
+                return "⚠️ CONFIGURACIÓN REQUERIDA: Para usar este chat en el archivo descargado, abre el archivo HTML con un editor de texto y añade tu API KEY de Gemini en la línea marcada.";
+            }
+
+            try {
+                const ai = new GoogleGenAI({ apiKey: API_KEY });
+                const response = await ai.models.generateContent({
+                    model: 'gemini-2.5-flash',
+                    contents: `Eres un experto consultor pedagógico especializado en enseñanza de lenguas extranjeras y preparación de oposiciones para maestros. 
+                    Responde a la siguiente consulta de un profesor de manera breve, práctica y fundamentada en metodologías actuales (CLIL, TPR, etc.):
+                    
+                    Consulta: "${query}"`,
+                });
+
+                return response.text || "Lo siento, no pude generar una respuesta en este momento.";
+            } catch (error) {
+                console.error("Error calling Gemini API:", error);
+                return "Hubo un error al conectar con el asistente pedagógico. Verifica tu conexión y tu API Key.";
+            }
+        };
+
+        // --- COMPONENTS ---
+
+        // 1. RUBRIC COMPONENT
+        const Rubric = () => {
+            const rubricData = [
+                {
+                    criteria: "Contextualización del Problema",
+                    excellent: "Analiza el contexto escolar con profundidad, identificando barreras de aprendizaje específicas y proponiendo soluciones metodológicas totalmente ajustadas.",
+                    good: "Describe el contexto adecuadamente y propone soluciones pertinentes, aunque con menor nivel de detalle en la personalización.",
+                    sufficient: "Menciona el contexto pero la propuesta metodológica es genérica y poco adaptada a las necesidades concretas.",
+                    insufficient: "Ignora el contexto o la propuesta no tiene relación con el problema de motivación descrito."
+                },
+                {
+                    criteria: "Análisis Metodológico",
+                    excellent: "Justifica brillantemente la elección de metodologías (CLIL, Gamificación, etc.) con base teórica sólida y evidencia científica actual.",
+                    good: "Justifica correctamente las metodologías elegidas con referencias teóricas adecuadas.",
+                    sufficient: "Menciona metodologías actuales pero la justificación es superficial o basada en opiniones personales.",
+                    insufficient: "Confunde conceptos metodológicos o utiliza enfoques obsoletos sin justificación."
+                },
+                {
+                    criteria: "Colaboración y Roles",
+                    excellent: "Todos los roles (Investigador, Diseñador, Curador) están perfectamente integrados y la sinergia del equipo es evidente.",
+                    good: "Los roles están definidos y el trabajo muestra coordinación, aunque algunas secciones parecen trabajadas individualmente.",
+                    sufficient: "Hubo reparto de tareas pero poca integración final; el producto parece un 'collage' de partes separadas.",
+                    insufficient: "No hay evidencia de trabajo colaborativo o no se asumieron los roles asignados."
+                },
+                {
+                    criteria: "Diseño Visual y Digital",
+                    excellent: "El producto digital es visualmente impactante, accesible, intuitivo y maximiza la experiencia de usuario.",
+                    good: "El diseño es limpio, ordenado y funcional. Los recursos multimedia son adecuados.",
+                    sufficient: "El diseño es básico, con algunos problemas de legibilidad o navegación. Uso limitado de recursos digitales.",
+                    insufficient: "Presentación descuidada, desorganizada o con errores técnicos graves."
+                },
+                {
+                    criteria: "Propuesta de Innovación",
+                    excellent: "La propuesta final es original, viable y altamente creativa, integrando IA o Web 2.0 de forma transformadora.",
+                    good: "Propuesta sólida y viable que integra TIC correctamente.",
+                    sufficient: "Propuesta estándar que cumple los mínimos pero carece de originalidad.",
+                    insufficient: "Propuesta irrealizable, copiada o sin valor innovador."
+                }
+            ];
+
+            return (
+                <div className="overflow-x-auto shadow-md rounded-lg border border-slate-200">
+                    <table className="w-full text-sm text-left text-slate-600">
+                        <thead className="text-xs text-slate-700 uppercase bg-slate-100 border-b border-slate-200">
+                            <tr>
+                                <th className="px-6 py-4 font-bold text-indigo-900 w-1/5">Criterio</th>
+                                <th className="px-6 py-4 font-bold text-green-700 w-1/5">Excelente (4 pts)</th>
+                                <th className="px-6 py-4 font-bold text-blue-700 w-1/5">Bueno (3 pts)</th>
+                                <th className="px-6 py-4 font-bold text-yellow-700 w-1/5">Suficiente (2 pts)</th>
+                                <th className="px-6 py-4 font-bold text-red-700 w-1/5">Insuficiente (1 pt)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rubricData.map((row, index) => (
+                                <tr key={index} className={`bg-white border-b hover:bg-slate-50 ${index === rubricData.length - 1 ? '' : 'border-slate-200'}`}>
+                                    <td className="px-6 py-4 font-bold text-slate-900">{row.criteria}</td>
+                                    <td className="px-6 py-4 align-top">{row.excellent}</td>
+                                    <td className="px-6 py-4 align-top">{row.good}</td>
+                                    <td className="px-6 py-4 align-top">{row.sufficient}</td>
+                                    <td className="px-6 py-4 align-top">{row.insufficient}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            );
+        };
+
+        // 2. QUIZ COMPONENT
+        const Quiz = () => {
+            const [currentAnswers, setCurrentAnswers] = useState({});
+            const [results, setResults] = useState({});
+            const [showResults, setShowResults] = useState(false);
+            const [matchingSelections, setMatchingSelections] = useState({});
+
+            const questions = [
+                {
+                    id: 1, type: 'multiple_choice',
+                    question: "¿Cuál es el principio fundamental de CLIL (AICLE)?",
+                    options: ["Traducción directa de textos.", "Aprendizaje integrado de contenidos y lengua.", "Repetición memorística.", "Uso exclusivo de lengua materna."],
+                    correctAnswer: "Aprendizaje integrado de contenidos y lengua."
+                },
+                {
+                    id: 2, type: 'multiple_choice',
+                    question: "En Flipped Classroom, ¿qué sucede habitualmente en casa?",
+                    options: ["Se hacen los deberes.", "Se accede a la instrucción directa (vídeos).", "No se hace nada.", "Se hacen exámenes."],
+                    correctAnswer: "Se accede a la instrucción directa (vídeos)."
+                },
+                {
+                    id: 3, type: 'multiple_choice',
+                    question: "¿Qué metodología coordina el habla con la acción física?",
+                    options: ["TPR (Total Physical Response)", "Grammar-Translation", "Silent Way", "Suggestopedia"],
+                    correctAnswer: "TPR (Total Physical Response)"
+                },
+                {
+                    id: 4, type: 'true_false',
+                    question: "La Gamificación consiste únicamente en jugar a videojuegos en clase.",
+                    correctAnswer: false
+                },
+                {
+                    id: 5, type: 'true_false',
+                    question: "El ABP fomenta la autonomía y el trabajo colaborativo.",
+                    correctAnswer: true
+                },
+                {
+                    id: 6, type: 'matching',
+                    question: "Relaciona la metodología con su característica:",
+                    pairs: [
+                        { left: "Gamificación", right: "Uso de mecánicas de juego." },
+                        { left: "ABP", right: "Producto final para resolver reto." }
+                    ]
+                },
+                {
+                    id: 7, type: 'matching',
+                    question: "Relaciona el rol docente:",
+                    pairs: [
+                        { left: "Clase Magistral", right: "Transmisor de conocimiento." },
+                        { left: "Flipped Classroom", right: "Guía y facilitador." }
+                    ]
+                },
+                {
+                    id: 8, type: 'drag_drop',
+                    question: "Clasifica en Receptivas (Input) o Productivas (Output):",
+                    categories: ["Receptivas", "Productivas"],
+                    items: [
+                        { id: "a1", content: "Leer un cómic", category: "Receptivas" },
+                        { id: "a2", content: "Escribir un email", category: "Productivas" },
+                        { id: "a3", content: "Escuchar podcast", category: "Receptivas" },
+                        { id: "a4", content: "Role-play", category: "Productivas" }
+                    ]
+                },
+                 {
+                    id: 9, type: 'drag_drop',
+                    question: "Clasifica en Herramienta o Metodología:",
+                    categories: ["Herramienta", "Metodología"],
+                    items: [
+                        { id: "b1", content: "Kahoot", category: "Herramienta" },
+                        { id: "b2", content: "Aprendizaje Cooperativo", category: "Metodología" },
+                        { id: "b3", content: "Padlet", category: "Herramienta" },
+                        { id: "b4", content: "Task-Based Learning", category: "Metodología" }
+                    ]
+                }
+            ];
+
+            const handleMCQ = (qId, option) => setCurrentAnswers(prev => ({ ...prev, [qId]: option }));
+            const handleTF = (qId, val) => setCurrentAnswers(prev => ({ ...prev, [qId]: val }));
+            
+            const handleMatchingClick = (qId, side, value) => {
+                const current = matchingSelections[qId] || { left: null, links: {} };
+                if (side === 'left') {
+                    setMatchingSelections({ ...matchingSelections, [qId]: { ...current, left: value } });
+                } else {
+                    if (current.left) {
+                        const newLinks = { ...current.links, [current.left]: value };
+                        setMatchingSelections({ ...matchingSelections, [qId]: { left: null, links: newLinks } });
+                        setCurrentAnswers(prev => ({ ...prev, [qId]: newLinks }));
+                    }
+                }
+            };
+            const resetMatching = (qId) => {
+                const newSel = { ...matchingSelections }; delete newSel[qId]; setMatchingSelections(newSel);
+                const newAns = { ...currentAnswers }; delete newAns[qId]; setCurrentAnswers(newAns);
+            };
+
+            const handleSortClick = (qId, itemId, category) => {
+                const current = currentAnswers[qId] || {};
+                setCurrentAnswers(prev => ({ ...prev, [qId]: { ...current, [itemId]: category } }));
+            };
+
+            const checkAnswers = () => {
+                const newResults = {};
+                questions.forEach(q => {
+                    const ans = currentAnswers[q.id];
+                    if (q.type === 'multiple_choice' || q.type === 'true_false') {
+                        newResults[q.id] = ans === q.correctAnswer;
+                    } else if (q.type === 'matching') {
+                        if (!ans) { newResults[q.id] = false; return; }
+                        let ok = true;
+                        q.pairs.forEach(p => { if (ans[p.left] !== p.right) ok = false; });
+                        if (Object.keys(ans).length !== q.pairs.length) ok = false;
+                        newResults[q.id] = ok;
+                    } else if (q.type === 'drag_drop') {
+                        if (!ans) { newResults[q.id] = false; return; }
+                        let ok = true;
+                        q.items.forEach(i => { if (ans[i.id] !== i.category) ok = false; });
+                        if (Object.keys(ans).length !== q.items.length) ok = false;
+                        newResults[q.id] = ok;
+                    }
+                });
+                setResults(newResults);
+                setShowResults(true);
+            };
+
+            const resetQuiz = () => {
+                setCurrentAnswers({}); setMatchingSelections({}); setResults({}); setShowResults(false);
+            };
+
+            const score = Object.values(results).filter(Boolean).length;
+
+            return (
+                <div className="max-w-3xl mx-auto space-y-8 p-6 bg-white rounded-xl shadow-sm border border-slate-200">
+                    <div className="flex items-center justify-between border-b pb-4">
+                        <h2 className="text-2xl font-bold text-slate-800">Quiz de Autoevaluación</h2>
+                        {showResults && (
+                            <div className={`text-lg font-bold px-4 py-2 rounded-lg ${score >= 7 ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
+                                Puntuación: {score} / {questions.length}
+                            </div>
+                        )}
+                    </div>
+                    <div className="space-y-8">
+                        {questions.map((q, idx) => (
+                            <div key={q.id} className="p-4 rounded-lg bg-slate-50 border border-slate-100">
+                                <div className="flex gap-3 mb-3">
+                                    <span className="flex-shrink-0 w-8 h-8 flex items-center justify-center bg-indigo-600 text-white rounded-full font-bold text-sm">{idx + 1}</span>
+                                    <p className="font-medium text-slate-900 text-lg flex-grow">{q.question}</p>
+                                    {showResults && (
+                                        <div className="flex-shrink-0">
+                                            {results[q.id] ? <CheckCircle className="text-green-500" /> : <XCircle className="text-red-500" />}
+                                        </div>
+                                    )}
+                                </div>
+                                
+                                {q.type === 'multiple_choice' && (
+                                    <div className="space-y-2 ml-11">
+                                        {q.options.map(opt => (
+                                            <label key={opt} className={`flex items-center p-3 rounded-lg border cursor-pointer transition-colors ${currentAnswers[q.id] === opt ? 'bg-indigo-50 border-indigo-300' : 'bg-white border-slate-200 hover:bg-slate-50'}`}>
+                                                <input type="radio" name={`q-${q.id}`} className="w-4 h-4 text-indigo-600" onChange={() => handleMCQ(q.id, opt)} checked={currentAnswers[q.id] === opt} disabled={showResults} />
+                                                <span className="ml-3 text-slate-700">{opt}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                                
+                                {q.type === 'true_false' && (
+                                    <div className="flex gap-4 ml-11">
+                                        {[true, false].map(val => (
+                                            <button key={String(val)} onClick={() => handleTF(q.id, val)} disabled={showResults} className={`px-6 py-2 rounded-lg border font-medium transition-colors ${currentAnswers[q.id] === val ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}`}>
+                                                {val ? "Verdadero" : "Falso"}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {q.type === 'matching' && (
+                                    <div className="ml-11">
+                                        <div className="grid grid-cols-2 gap-8">
+                                            <div className="space-y-2">
+                                                {q.pairs.map(p => {
+                                                    const isSelected = matchingSelections[q.id]?.left === p.left;
+                                                    const isLinked = matchingSelections[q.id]?.links?.[p.left];
+                                                    return (
+                                                        <button key={p.left} disabled={showResults || !!isLinked} onClick={() => handleMatchingClick(q.id, 'left', p.left)} className={`w-full text-left p-3 rounded border text-sm ${isLinked ? 'bg-green-50 border-green-200 text-green-800' : isSelected ? 'bg-indigo-100 border-indigo-400' : 'bg-white border-slate-200'}`}>
+                                                            {p.left} {isLinked && "✓"}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                            <div className="space-y-2">
+                                                {q.pairs.map(p => (
+                                                    <button key={p.right} disabled={showResults} onClick={() => handleMatchingClick(q.id, 'right', p.right)} className="w-full text-left p-3 rounded border text-sm bg-white border-slate-200 hover:bg-slate-50">{p.right}</button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        {!showResults && <button onClick={() => resetMatching(q.id)} className="text-xs text-red-500 mt-2 underline">Reiniciar</button>}
+                                    </div>
+                                )}
+
+                                {q.type === 'drag_drop' && (
+                                    <div className="ml-11">
+                                        <div className="flex gap-4 mb-4 flex-wrap">
+                                            {q.items.filter(i => !currentAnswers[q.id]?.[i.id]).map(item => (
+                                                <div key={item.id} className="bg-white border px-3 py-1 rounded shadow-sm text-sm">
+                                                    {item.content}
+                                                    <div className="flex gap-1 mt-1 justify-center">
+                                                        {q.categories.map(cat => <button key={cat} onClick={() => handleSortClick(q.id, item.id, cat)} disabled={showResults} className="text-[10px] bg-indigo-100 px-2 rounded text-indigo-700">{cat}</button>)}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            {q.categories.map(cat => (
+                                                <div key={cat} className="border-2 border-dashed border-slate-300 rounded-lg p-3 bg-slate-50/50 min-h-[80px]">
+                                                    <h4 className="font-bold text-slate-600 mb-2 text-center text-sm">{cat}</h4>
+                                                    <div className="space-y-2">
+                                                        {q.items.filter(i => currentAnswers[q.id]?.[i.id] === cat).map(i => (
+                                                            <div key={i.id} className="bg-white p-2 rounded shadow text-sm border-l-4 border-indigo-500 flex justify-between">
+                                                                {i.content}
+                                                                {!showResults && <button onClick={() => { const curr = {...currentAnswers[q.id]}; delete curr[i.id]; setCurrentAnswers(prev => ({...prev, [q.id]: curr})); }} className="text-xs text-red-400 ml-2">x</button>}
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                
+                                {showResults && !results[q.id] && (
+                                    <div className="ml-11 mt-4 p-3 bg-red-50 text-red-800 text-sm rounded border border-red-100 flex items-start gap-2">
+                                        <HelpCircle size={16} className="mt-0.5" />
+                                        <span>Respuesta correcta: {String(q.correctAnswer || "Ver detalles arriba")}</span>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                    <div className="flex justify-center pt-6 border-t">
+                        {!showResults ? (
+                            <button onClick={checkAnswers} className="px-8 py-3 bg-indigo-600 text-white font-bold rounded-lg shadow-lg hover:bg-indigo-700 transform transition hover:-translate-y-0.5">Corregir Quiz</button>
+                        ) : (
+                            <button onClick={resetQuiz} className="flex items-center gap-2 px-8 py-3 bg-slate-800 text-white font-bold rounded-lg shadow hover:bg-slate-900"><RefreshCcw size={18} /> Intentar de nuevo</button>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // 3. GEMINI CHAT COMPONENT
+        const GeminiChat = () => {
+            const [query, setQuery] = useState('');
+            const [response, setResponse] = useState('');
+            const [loading, setLoading] = useState(false);
+
+            const handleAsk = async (e) => {
+                e.preventDefault();
+                if (!query.trim()) return;
+                setLoading(true); setResponse('');
+                const answer = await askPedagogicalAssistant(query);
+                setResponse(answer); setLoading(false);
+            };
+
+            return (
+                <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-6 max-w-2xl mx-auto shadow-sm">
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="bg-indigo-600 p-2 rounded-lg text-white"><Bot size={24} /></div>
+                        <div>
+                            <h3 className="font-bold text-indigo-900 text-lg">Consultor Pedagógico IA</h3>
+                            <p className="text-indigo-700 text-sm">Pregunta sobre metodologías y ejemplos.</p>
+                        </div>
+                    </div>
+                    <form onSubmit={handleAsk} className="relative mb-6">
+                        <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ej: ¿Cómo evaluar una actividad de role-play?" className="w-full p-4 pr-12 rounded-lg border border-indigo-200 focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm" />
+                        <button type="submit" disabled={loading || !query} className="absolute right-3 top-3 p-1.5 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50 transition-colors">
+                            {loading ? <Loader2 className="animate-spin" size={20} /> : <Send size={20} />}
+                        </button>
+                    </form>
+                    {response && (
+                        <div className="bg-white p-5 rounded-lg border border-indigo-100 shadow-sm animate-fade-in">
+                            <h4 className="font-bold text-slate-700 mb-2 flex items-center gap-2"><Bot size={16} className="text-indigo-500" /> Respuesta:</h4>
+                            <div className="prose prose-sm text-slate-600 whitespace-pre-wrap">{response}</div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // 4. MAIN APP COMPONENT
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('intro');
+            
+            const NAV_ITEMS = [
+                { id: 'intro', label: 'Introducción', icon: <BookOpen size={18} /> },
+                { id: 'objectives', label: 'Objetivos', icon: <Target size={18} /> },
+                { id: 'task', label: 'Tarea', icon: <PenTool size={18} /> },
+                { id: 'process', label: 'Proceso', icon: <Layers size={18} /> },
+                { id: 'resources', label: 'Recursos', icon: <LinkIcon size={18} /> },
+                { id: 'evaluation', label: 'Evaluación', icon: <ClipboardCheck size={18} /> },
+                { id: 'quiz', label: 'Quiz', icon: <BrainCircuit size={18} /> },
+                { id: 'conclusion', label: 'Conclusión', icon: <MessageSquare size={18} /> },
+            ];
+
+            const renderContent = () => {
+                switch (activeTab) {
+                    case 'intro':
+                        return (
+                            <div className="space-y-8 animate-fade-in">
+                                <header className="relative bg-gradient-to-br from-indigo-700 to-violet-600 p-10 rounded-3xl text-white shadow-xl overflow-hidden">
+                                    <div className="relative z-10">
+                                        <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-md px-4 py-1.5 rounded-full text-sm font-semibold mb-4 border border-white/30"><Sparkles size={16} className="text-yellow-300" /> WebQuest Oposiciones</div>
+                                        <h1 className="text-4xl md:text-5xl font-extrabold mb-4 leading-tight">Innovación Metodológica en Lengua Extranjera</h1>
+                                        <p className="text-indigo-100 text-lg md:text-xl max-w-2xl">Una experiencia interactiva para transformar el aula de Primaria usando metodologías activas.</p>
+                                    </div>
+                                    <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/4 blur-3xl"></div>
+                                </header>
+                                <div className="grid md:grid-cols-3 gap-6">
+                                    <div className="md:col-span-2 bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+                                        <h2 className="text-2xl font-bold text-slate-800 mb-4 flex items-center gap-3">⚠️ El Problema Contextualizado</h2>
+                                        <div className="text-slate-600 leading-relaxed text-lg space-y-4">
+                                            <p>Has sido asignado recientemente al <strong>CEIP "Futuro Bilingüe"</strong>. El centro ha notado un descenso alarmante en la motivación del alumnado hacia el Inglés en el segundo ciclo de Primaria.</p>
+                                            <p>Las familias reportan que sus hijos "se aburren". El equipo directivo te pide liderar un <strong>plan de renovación metodológica urgente</strong>.</p>
+                                        </div>
+                                    </div>
+                                    <div className="bg-gradient-to-b from-slate-50 to-white p-6 rounded-2xl border border-slate-200 h-fit">
+                                        <div className="flex items-center gap-3 mb-4 text-indigo-700"><Bot size={24} /><h3 className="font-bold text-lg">Asistente IA</h3></div>
+                                        <p className="text-slate-600 text-sm mb-6">¿Dudas sobre metodologías? Pregunta a nuestro experto.</p>
+                                        <button onClick={() => setActiveTab('ai-assistant')} className="w-full py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition shadow-lg font-medium flex items-center justify-center gap-2"><Bot size={18} /> Consultar</button>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    case 'objectives':
+                        return (
+                            <div className="bg-white p-10 rounded-3xl shadow-sm border border-slate-200 space-y-8 animate-fade-in">
+                                <h2 className="text-3xl font-bold text-slate-800 border-b pb-6">Objetivos de Aprendizaje</h2>
+                                <div className="grid md:grid-cols-2 gap-6">
+                                    {[
+                                        "Analizar ventajas y desafíos de CLIL, ABP y Gamificación.",
+                                        "Diseñar una propuesta didáctica integrando herramientas digitales.",
+                                        "Justificar la selección metodológica basándose en la normativa vigente.",
+                                        "Colaborar eficazmente asumiendo roles profesionales."
+                                    ].map((obj, i) => (
+                                        <div key={i} className="flex gap-4 p-4 rounded-xl hover:bg-slate-50 transition border border-transparent hover:border-slate-100">
+                                            <span className="flex-shrink-0 w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xl">{i+1}</span>
+                                            <p className="text-slate-700 text-lg font-medium pt-1">{obj}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    case 'task':
+                         return (
+                            <div className="space-y-6 animate-fade-in">
+                                <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
+                                    <h2 className="text-3xl font-bold text-slate-800 mb-6">El Producto Final: Portfolio Digital</h2>
+                                    <p className="mb-8 text-lg text-slate-600">Vuestro equipo creará un Portfolio presentando la transformación de una unidad didáctica tradicional.</p>
+                                    <div className="grid md:grid-cols-3 gap-6">
+                                        {[
+                                            { title: "Investigador/a", icon: <BrainCircuit />, desc: "Fundamenta teóricamente las elecciones." },
+                                            { title: "Diseñador/a", icon: <Layers />, desc: "Estructura la secuencia de actividades." },
+                                            { title: "Especialista TIC", icon: <PenTool />, desc: "Integra herramientas y cuida el diseño." }
+                                        ].map((role, i) => (
+                                            <div key={i} className="rounded-2xl bg-slate-50 border border-slate-200 p-6 hover:shadow-lg transition">
+                                                <div className="mb-4 text-indigo-600">{role.icon}</div>
+                                                <h4 className="font-bold text-lg text-slate-900 mb-2">{role.title}</h4>
+                                                <p className="text-slate-600 text-sm">{role.desc}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                         );
+                    case 'process':
+                        return (
+                            <div className="bg-white p-8 lg:p-12 rounded-3xl shadow-sm border border-slate-200 animate-fade-in">
+                                <h2 className="text-3xl font-bold text-slate-800 mb-10 text-center">Hoja de Ruta</h2>
+                                <div className="space-y-6">
+                                    {[
+                                        { t: "1. Investigación", d: "Tabla comparativa: CLIL, Flipped, Gamificación." },
+                                        { t: "2. Diseño", d: "Rediseñar unidad tradicional con 2 metodologías nuevas." },
+                                        { t: "3. Integración TIC", d: "Seleccionar 3 herramientas digitales (Kahoot, Padlet...)." },
+                                        { t: "4. Creación", d: "Ensamblar el Portfolio Digital y revisar rúbrica." }
+                                    ].map((s, i) => (
+                                        <div key={i} className="flex items-center gap-4 p-4 border rounded-xl bg-slate-50">
+                                            <span className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold">{i+1}</span>
+                                            <div><h3 className="font-bold text-indigo-900">{s.t}</h3><p className="text-slate-600">{s.d}</p></div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    case 'resources':
+                        return (
+                            <div className="space-y-8 animate-fade-in">
+                                <h2 className="text-3xl font-bold text-slate-800">Caja de Herramientas</h2>
+                                <div className="grid md:grid-cols-3 gap-6">
+                                    {[
+                                        { t: "Metodología CLIL", d: "Recursos British Council", i: "🇬🇧" },
+                                        { t: "Gamificación", d: "Mecánicas en Edutopia", i: "🎮" },
+                                        { t: "TPR", d: "Vídeos demostrativos", i: "🤸" },
+                                        { t: "Web 2.0", d: "Kahoot, Genially, Padlet", i: "💻" },
+                                        { t: "Prompts IA", d: "Generación de materiales", i: "🤖" },
+                                        { t: "Flipped Classroom", d: "Guías de aula invertida", i: "🔄" }
+                                    ].map((r, i) => (
+                                        <div key={i} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:border-indigo-200 cursor-pointer">
+                                            <span className="text-4xl block mb-2">{r.i}</span>
+                                            <h3 className="font-bold text-slate-800">{r.t}</h3>
+                                            <p className="text-slate-500 text-sm mb-2">{r.d}</p>
+                                            <span className="text-indigo-500 text-sm font-bold flex items-center gap-1">Acceder <LinkIcon size={14}/></span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    case 'evaluation':
+                        return <div className="space-y-6 animate-fade-in"><h2 className="text-3xl font-bold text-indigo-900 mb-4">Rúbrica de Evaluación</h2><Rubric /></div>;
+                    case 'quiz':
+                        return <div className="animate-fade-in"><Quiz /></div>;
+                    case 'conclusion':
+                        return (
+                             <div className="bg-white p-10 rounded-3xl shadow-xl border border-slate-100 text-center animate-fade-in max-w-4xl mx-auto">
+                                <h2 className="text-3xl font-bold text-slate-800 mb-6">Reflexión Final</h2>
+                                <p className="text-slate-600 text-lg mb-8">Habéis pasado de un problema de desmotivación a una solución creativa. Esta capacidad de análisis y propuesta es lo que define a un maestro excelente.</p>
+                                <div className="p-6 bg-slate-50 rounded-xl border border-slate-200 inline-block text-left">
+                                    <h3 className="font-bold text-slate-900 mb-2 flex items-center gap-2"><MessageSquare size={20}/> Debate Final</h3>
+                                    <p className="italic text-slate-700">"¿Cómo equilibramos el uso de tecnología con la interacción humana real en la enseñanza de lenguas?"</p>
+                                </div>
+                             </div>
+                        );
+                    case 'ai-assistant':
+                        return <div className="space-y-6 animate-fade-in max-w-3xl mx-auto"><h2 className="text-3xl font-bold text-slate-800 text-center">Asistente Pedagógico IA</h2><GeminiChat /></div>;
+                    default: return null;
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-50/50 font-sans text-slate-900 flex flex-col">
+                    <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-lg border-b border-slate-200 shadow-sm">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="flex flex-col md:flex-row items-center justify-between py-3 gap-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="bg-indigo-600 p-2 rounded-xl text-white shadow-lg"><BrainCircuit size={24} /></div>
+                                    <div><span className="font-extrabold text-xl text-slate-800 block leading-none">EduQuest</span><span className="text-xs font-medium text-slate-500 uppercase">Oposiciones</span></div>
+                                </div>
+                                <nav className="w-full md:w-auto overflow-x-auto pb-1 md:pb-0 scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0">
+                                    <div className="flex items-center gap-1 md:gap-2 min-w-max">
+                                        {NAV_ITEMS.map(item => (
+                                            <button key={item.id} onClick={() => setActiveTab(item.id)} className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-medium transition-all ${activeTab === item.id ? 'bg-indigo-600 text-white shadow-md scale-105' : 'text-slate-500 hover:bg-slate-100'}`}>
+                                                {item.icon} {item.label}
+                                            </button>
+                                        ))}
+                                        <div className="w-px h-6 bg-slate-200 mx-2 hidden md:block"></div>
+                                        <button onClick={() => setActiveTab('ai-assistant')} className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-bold transition-all ${activeTab === 'ai-assistant' ? 'bg-teal-600 text-white shadow-md' : 'text-teal-600 bg-teal-50 hover:bg-teal-100'}`}>
+                                            <Bot size={18} /> IA
+                                        </button>
+                                    </div>
+                                </nav>
+                            </div>
+                        </div>
+                    </header>
+                    <main className="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+                        {renderContent()}
+                    </main>
+                    <footer className="bg-white border-t border-slate-200 py-8 text-center text-slate-400 text-sm">
+                        <p>© {new Date().getFullYear()} EduQuest - Herramienta de Preparación</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
